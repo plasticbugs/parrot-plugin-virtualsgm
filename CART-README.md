@@ -1,0 +1,47 @@
+# virtualSGM
+
+virtualSGM plays ColecoVision games with a Super Game Module built into the cart, so games made for the module run on a console that doesn't have one. Ordinary games and MegaCart games play too.
+
+## Controls
+
+- Controllers 1 and 2: as on the console
+- Both fire buttons and # held for a second: sprite turns off or on (below)
+- RESET, or both fire buttons and * held for 2 seconds: back to the cart's menu
+- While you hold both fire buttons, the game doesn't see the keypad, so these don't press # or * in the game
+
+## The card
+
+- The ColecoVision BIOS (8K) goes in `/BIOS/COLECO.ROM`. Firmware 1.9 and later copy it there from your console. With older firmware, put your own copy there. It can also go anywhere else on the card. If it isn't in `/BIOS/COLECO.ROM`, the cart asks you to pick it the first time and remembers where it is. Cart firmware older than 1.11 looks only in `/BIOS/COLECO.ROM`.
+- Put games in `/SGM` as `.rom`, `.col` or `.sgm` files. Start virtualSGM from Apps and pick one with the stick and a fire button.
+- A `.sgm` file also opens with A from the card's folders. Up to firmware 1.8 the menu plays `.rom` and `.col` files itself, without the module, so pick those from the list instead.
+- MegaCart games (over 32K, up to 1 MB) load into the cart's PSRAM.
+
+## More than 4 sprites on a line
+
+The console shows 4 sprites on a line, and a fifth one there disappears, as on a real ColecoVision. With sprite turns on, the ones left out take turns with the others, so you see them all, flickering. They only step in when a game keeps the same sprite hidden for more than a frame, and they leave alone a game that flickers its own sprites.
+
+They're on at first. Some games hide sprites this way on purpose. If a game looks worse, hold both fire buttons and # for a second to turn them off. The cart keeps your choice in `/SGM/SGM.SAV` for the next game, and the menu's bottom line ends with `4spr` while they're off.
+
+## How it differs from a real module
+
+- The module's sound chip and the console's both play on the console's sound chip, which has 3 tones and a noise. When a game plays more than that at once, the quietest notes drop out.
+- Sound changes once a frame, so sampled speech and drums don't come through.
+- The picture and sound are a frame later than on a real console.
+
+## After a game
+
+The menu's bottom line shows the game, the frames the cart was late with (`L`, 0 when it kept up) and the slowest frame of the last second, like `Donkey Kong 0L 6.1ms`.
+
+## Credits
+
+- The Z80 is MAME 0.288's, by Juergen Buchmueller and Andrei I. Holub, BSD 3-Clause: <https://github.com/mamedev/mame>
+- The ColecoVision, the Super Game Module and the MegaCart work as MAME 0.288's do (the MAME team, BSD 3-Clause): <https://github.com/mamedev/mame>
+- The video chip and the sound on the console come from the Parrot Cart MSX plugin, MIT: <https://github.com/plasticbugs/parrot-plugin-msx>
+- Parrot Cart plugin template and SDK, by the Parrot Cart contributors, MIT: <https://github.com/plasticbugs/parrot-plugin-template>
+- Raspberry Pi Pico SDK, BSD 3-Clause: <https://github.com/raspberrypi/pico-sdk>
+
+ColecoVision and Super Game Module are trademarks of their owners. This plugin isn't made or approved by them.
+
+## License
+
+MIT. See LICENSE. Source: <https://github.com/plasticbugs/parrot-plugin-virtualsgm>

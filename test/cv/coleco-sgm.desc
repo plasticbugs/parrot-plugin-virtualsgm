@@ -1,0 +1,26 @@
+# test/cv/coleco-sgm.desc -- coleco.desc with the Super Game Module's AY
+# at the end: what compare.sh -sgm compares, with MAME run as
+# "coleco -exp sgm" and test/cv/model.c given -sgm. The parts are in the
+# order model.c writes them.
+system coleco
+magic CVFR
+frames 1800
+pixevery 30
+screen :screen
+regs "Z80" :maincpu SP:2 AF:2 BC:2 DE:2 HL:2 IX:2 IY:2 PC:2
+# through the Z80's bus: the BIOS or the module's 8K, the 1K or the module's 24K
+range "memory" :maincpu program 0x0000 0x7FFF
+# the cartridge, but FFC0-FFFF: a read there picks a MegaCart's bank
+range "cartridge" :maincpu program 0x8000 0xFFBF
+range "video RAM" :tms9928a vram 0x0000 0x3FFF
+item "R0" :tms9928a m_Regs[0] 0 0
+item "R1" :tms9928a m_Regs[1] 0 0
+item "R2" :tms9928a m_Regs[2] 0 0
+item "R3" :tms9928a m_Regs[3] 0 0
+item "R4" :tms9928a m_Regs[4] 0 0
+item "R5" :tms9928a m_Regs[5] 0 0
+item "R6" :tms9928a m_Regs[6] 0 0
+item "R7" :tms9928a m_Regs[7] 0 0
+item "status" :tms9928a m_StatusReg 0 0
+item "SN76489" :sn76489a m_register 0 7 4
+item "AY" :exp:sgm:ay m_regs 0 15
