@@ -41,7 +41,7 @@ jobs:
         run: |
           # (MAME needs a BIOS: not here. The card examples run on FAT16 and
           # FAT32 images, with dosfstools and mtools; exFAT and GPT need a Mac)
-          NO_MAME=1 test/run.sh sgm-nobios sgm-mega sgm-mega512 sgm-list
+          NO_MAME=1 test/run.sh sgm-nobios sgm-mega sgm-mega512 sgm-list sgm-pad
 
       - name: lib/'s smoke tests (the MAME cores and helpers)
         run: lib/test.sh

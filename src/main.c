@@ -17,6 +17,8 @@
 //   core 0  this loop: a frame of the machine for each frame the console
 //           starts, then its list
 //
+// USB pads (PADS) play as the console's controllers: see "USB pads" below.
+//
 // Sprites: the console's video chip draws 4 sprites on a line, as the
 // machine's did. With the mirror's sprite turns on (lib/tms9918, "More than
 // 4 sprites on a line"), the ones a crowded line leaves out take turns
@@ -42,8 +44,10 @@
 #include "cvdiag.h"             // a crash becomes a note on the menu's bottom line
 #include "cvframes.h"
 #include "cvinput.h"
+#include "cvplayers.h"
 #include "cvpsram.h"
 #include "cvsd.h"
+#include "cvusb.h"
 #include "gbkernel.h"           // made by the build: the frame kernel
 #include "handoff.h"
 
@@ -296,6 +300,51 @@ static void draw_message(const char *line1, const char *line2) {
     scr_text(4, 1, 38, line2, false);
 }
 
+// ---- USB pads ----------------------------------------------------------------------------
+// A USB pad, through a powered hub, is a ColecoVision controller, laid out
+// as in the cart's menu: the d-pad or left stick is the stick, B (the
+// bottom face button, whatever its label) the left fire, A (the right one)
+// the right fire, X (the top one) the keypad's * and Y (the left one) its
+// #. Games are started from the keypad's numbers, so plus (Start) is 1, L
+// 2, R 3, ZL 4 and ZR 5. Pad 1 is controller 1 and pad 2 controller 2;
+// Select held and R pressed makes a pad controller 2, Select and L
+// controller 1 again (cvplayers.h). The console's controller in the same
+// port still plays: a press on either counts, and a key on the console's
+// keypad goes before the pad's.
+static cvplayers_t players;
+
+// a keypad key (0-9, CVIN_STAR, CVIN_HASH) -> its 4 lines as the console reads them
+static uint8_t key_lines(int k) {
+    static const uint8_t lines[12] = {0x0A, 0x0D, 0x07, 0x0C, 0x02, 0x03, 0x0E, 0x05, 0x01, 0x0B, 0x09, 0x06};
+    return lines[k];
+}
+
+// the pads' state onto the controllers' (low is pressed, as cvf_input() gives them)
+static void pads_in(uint8_t joy[2], uint8_t fire[2], uint8_t key[2]) {
+    static const struct { uint32_t button; int8_t key; } KEYS[] = {
+        {GP_NORTH, CVIN_STAR}, {GP_WEST, CVIN_HASH}, {GP_PLUS, 1},
+        {GP_L, 2}, {GP_R, 3}, {GP_ZL, 4}, {GP_ZR, 5},
+    };
+    for (int n = 0; n < CVUSB_PAD_MAX; n++) {
+        gamepad_t g;
+        if (!cvusb_pad(n, &g)) continue;
+        const int c = cvplayers_pad(&players, n, &g);     // (takes the L or R that swapped)
+        const uint32_t b = g.buttons, d = cvusb_pad_dirs(&g);
+        if (d & GP_UP) joy[c] &= (uint8_t)~1;
+        if (d & GP_RIGHT) joy[c] &= (uint8_t)~2;
+        if (d & GP_DOWN) joy[c] &= (uint8_t)~4;
+        if (d & GP_LEFT) joy[c] &= (uint8_t)~8;
+        if (b & GP_SOUTH) fire[c] &= (uint8_t)~1;
+        if (b & GP_EAST) fire[c] &= (uint8_t)~2;
+        if ((key[c] & 0x0F) != 0x0F) continue;          // the console's keypad goes first
+        for (size_t i = 0; i < sizeof KEYS / sizeof KEYS[0]; i++)
+            if (b & KEYS[i].button) {
+                key[c] = key_lines(KEYS[i].key);
+                break;
+            }
+    }
+}
+
 // ---- picking ----------------------------------------------------------------------------
 static uint8_t last_joy = 0xFF, last_fire = 0x00;   // (fire held at the start: not a press until let go)
 static int repeat;
@@ -374,6 +423,7 @@ int main(void) {
     draw_message("Reading the card...", "");
     scr_show(&cv.vdp);
     psram_ok = cvpsram_init();
+    cvusb_start();                          // USB pads, through a powered hub
 
     // The card, the BIOS, and the game: the file the menu opened us with,
     // or the list of HOME's.
@@ -413,6 +463,7 @@ int main(void) {
     uint32_t seen = cvf_frames();
     for (;;) {
         cvf_task(time_us_32());
+        cvusb_task();
         // never drop a list: the mirror already counts on it
         if (pending && cvf_publish(list, list_len)) pending = false;
 
@@ -443,18 +494,19 @@ int main(void) {
 
         if (pending || cvf_frames() == seen) continue;
         seen = cvf_frames();                // a TV frame has started: the list for the next
-        uint8_t joy, fire, key, joy2, fire2, key2;
-        cvf_input(&joy, &fire, &key);       // as the console read them at this frame's start
-        cvf_input2(&joy2, &fire2, &key2);
+        uint8_t joy[2], fire[2], key[2];
+        cvf_input(&joy[0], &fire[0], &key[0]);  // as the console read them at this frame's start
+        cvf_input2(&joy[1], &fire[1], &key[1]);
+        pads_in(joy, fire, key);
 
         if (state == ST_RUN) {
-            turns_combo(joy, fire, key, joy2, fire2, key2);
+            turns_combo(joy[0], fire[0], key[0], joy[1], fire[1], key[1]);
             if (set_dirty && cvf_frames() - set_changed > 60) settings_write();
             const uint32_t t0 = time_us_32();
             // with both fire buttons held, the keypad is the cart's (the sprite turns'
             // switch, the way back to the menu): the game doesn't see it
-            cv_pad(0, joy, fire, (fire & 3) ? key : 0x0F);
-            cv_pad(1, joy2, fire2, (fire2 & 3) ? key2 : 0x0F);
+            cv_pad(0, joy[0], fire[0], (fire[0] & 3) ? key[0] : 0x0F);
+            cv_pad(1, joy[1], fire[1], (fire[1] & 3) ? key[1] : 0x0F);
             cv_frame();
             uint8_t psg[AY2SN_OUT_MAX];
             const int n = cv_sound(psg);
@@ -469,7 +521,7 @@ int main(void) {
             }
         } else {
             if (state == ST_LIST) {
-                const int pick = card_ok && bios_ok ? pick_step(joy, fire) : -1;
+                const int pick = card_ok && bios_ok ? pick_step(joy[0] & joy[1], fire[0] & fire[1]) : -1;
                 if (pick >= 0) {
                     memset(&game, 0, sizeof game);
                     snprintf(game.name, sizeof game.name, "%s", games[pick].name);

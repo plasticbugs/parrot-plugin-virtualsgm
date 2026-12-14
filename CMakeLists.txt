@@ -41,11 +41,11 @@ set_source_files_properties(src/cv.c PROPERTIES COMPILE_DEFINITIONS "Z80_NO_TRAC
 #   CARD                          the card: files and saves (a plugin with
 #                                 OPENS needs it to read its file)
 # To add one later, add its word here and its code to src/main.c.
-cvcart_features(virtualsgm PSRAM CARD)
+cvcart_features(virtualsgm PADS PSRAM CARD)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(virtualsgm ID parrotcart.virtualsgm NAME "virtualSGM" VERSION 0.1.4 BY "Parrot Cart"
+cvcart_plugin(virtualsgm ID parrotcart.virtualsgm NAME "virtualSGM" VERSION 0.1.5 BY "Parrot Cart"
               ICON src/icon.txt README CART-README.md FILE SGM.CVP
               HOME /SGM OPENS .sgm FILE_ICON src/file_icon.txt USES standalone
               NEEDS /BIOS/COLECO.ROM)

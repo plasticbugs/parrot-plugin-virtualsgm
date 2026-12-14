@@ -327,6 +327,19 @@ if wanted sgm-list; then
         card_check list "MS-DOS FAT32" 1 /SGM/SGM.SAV SGMSET01
     fi
 fi
+if wanted sgm-pad; then
+    # a USB pad as controller 1: the list's down and B, then B, A and Y (both
+    # fire buttons and #) held 1.5 s for the sprite turns, and Select and
+    # Start held for the menu
+    if sgm_carts; then
+        card "$sgm_fat32:pad" "$out/standin.rom=/BIOS/COLECO.ROM" "$out/mega128.rom=/SGM/MEGA128.SGM" \
+            "$out/mega512.rom=/SGM/Mega 512K.rom"
+        PC_CARD=$out/card-pad.cdr PC_END=12000 \
+            PC_SCRIPT="0:padkind=hid 0:pad= 2500:snap=list 3000:pad=down 3150:pad= 3500:pad=south 3650:pad= 6000:pad=south+east+west 7500:pad= 9000:pad=minus+plus" \
+            run sgm-pad "$kit/src" 'note "MEGA128 [0-9]+L.* 4spr"' 'psg.* B3' '!psg.* F0' 'a USB pad.s Select and Start|the controllers: back to the menu'
+        card_check pad "MS-DOS FAT32" 0 /SGM/SGM.SAV SGMSET01
+    fi
+fi
 if wanted sgm-games; then
     # your games, each opened as the menu opens a file, for 30 seconds with the
     # inputs of test/cv/play.txt's first half minute; the MAME step checks the
