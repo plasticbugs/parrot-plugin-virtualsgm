@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # test/carts/mkmega.py OUT [--banks N] [--bios FILE] -- a test MegaCart of N
-# banks of 16K (default 8, 128K; at most 32, 512K). Banks 0 to N-2 are made here: at
+# banks of 16K (default 8, 128K; at most 256, 4 MB, which picks its banks
+# at FF00-FFFF: see megacart.asm). Banks 0 to N-2 are made here: at
 # C100 "ld a,N; ret", and bytes from a fixed seed. Bank N-1, the one a
 # MegaCart keeps at 8000-BFFF, is test/carts/megacart.asm, assembled with
 # sjasmplus. The file is the banks in order, so the last 16K is bank N-1.
@@ -23,8 +24,9 @@ here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(os.path.dirname(here))
 FONT = os.path.join(root, "sdk", "firmware", "revc", "midihello", "font8.h")
 
-def bank_sum(b):                    # every 4th byte of C000-FFBF, as a 16-bit sum
-    return sum(b[i] for i in range(0, 0x3FC0, 4)) & 0xFFFF
+def bank_sum(b, banks):             # megacart.asm's sum: C000 to SUM_END, every SUM_STEP'th byte, 16 bits
+    end, step = (0x3E00, 16) if banks > 32 else (0x3FC0, 4)
+    return sum(b[i] for i in range(0, end, step)) & 0xFFFF
 
 def made_bank(n):
     b = bytearray(0x4000)
@@ -44,8 +46,8 @@ def main():
     ap.add_argument("--sjasmplus", default=shutil.which("sjasmplus"))
     ap.add_argument("--bios")
     a = ap.parse_args()
-    if a.banks < 4 or a.banks > 32 or a.banks & (a.banks - 1):
-        sys.exit("mkmega.py: --banks is 4, 8, 16 or 32")
+    if a.banks < 4 or a.banks > 256 or a.banks & (a.banks - 1):
+        sys.exit("mkmega.py: --banks is a power of 2 from 4 to 256")
     if not a.sjasmplus:
         sys.exit("mkmega.py: needs sjasmplus")
     rows = re.findall(r"\{(0x[^{}]*)\}", open(FONT).read())
@@ -61,7 +63,8 @@ def main():
                 f.write("    db " + ", ".join("%03Xh" % v for v in r) + "\n")
         def assemble(sums):
             with open(os.path.join(tmp, "sums.inc"), "w") as f:
-                f.write("    dw " + ", ".join("%05Xh" % v for v in sums) + "\n")
+                for i in range(0, len(sums), 16):
+                    f.write("    dw " + ", ".join("%05Xh" % v for v in sums[i:i + 16]) + "\n")
             r = subprocess.run([a.sjasmplus, "--nologo", "--msg=war", "-DNBANKS=%d" % a.banks,
                                 "--raw=fixed.bin", "megacart.asm"], cwd=tmp, capture_output=True, text=True)
             if r.returncode:
@@ -71,9 +74,9 @@ def main():
                 sys.exit("mkmega.py: the fixed bank is %d bytes" % len(b))
             return b
         fixed = assemble([0] * a.banks)
-        sums = [bank_sum(b) for b in banks] + [bank_sum(fixed)]
+        sums = [bank_sum(b, a.banks) for b in banks] + [bank_sum(fixed, a.banks)]
         fixed = assemble(sums)
-        if bank_sum(fixed) != sums[-1]:
+        if bank_sum(fixed, a.banks) != sums[-1]:
             sys.exit("mkmega.py: the fixed bank's sum moved")
     with open(a.out, "wb") as f:
         for b in banks + [fixed]:

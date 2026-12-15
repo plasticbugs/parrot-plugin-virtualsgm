@@ -282,10 +282,11 @@ b2b_fails() {
 
 # the test MegaCarts and the stand-in BIOS, again when their source changes
 sgm_carts() {
-    [ "$out/mega512.rom" -nt "$kit/test/carts/megacart.asm" ] && [ "$out/mega512.rom" -nt "$kit/test/carts/mkmega.py" ] && return 0
+    [ "$out/mega4m.rom" -nt "$kit/test/carts/megacart.asm" ] && [ "$out/mega4m.rom" -nt "$kit/test/carts/mkmega.py" ] && return 0
     command -v sjasmplus >/dev/null 2>&1 || { echo "  (no sjasmplus: the test MegaCart can't be made)"; return 1; }
     python3 -I "$kit/test/carts/mkmega.py" "$out/mega128.rom" --bios "$out/standin.rom" >/dev/null &&
-        python3 -I "$kit/test/carts/mkmega.py" "$out/mega512.rom" --banks 32 >/dev/null
+        python3 -I "$kit/test/carts/mkmega.py" "$out/mega512.rom" --banks 32 >/dev/null &&
+        python3 -I "$kit/test/carts/mkmega.py" "$out/mega4m.rom" --banks 256 >/dev/null
 }
 sgm_fat32="MS-DOS FAT32:MBRSPUD"
 
@@ -312,6 +313,20 @@ if wanted sgm-mega512; then
             run sgm-mega512 "$kit/src" 'note "MEGA512 [0-9]+L' 'psg.* B3' '!psg.* F0' 'back to the menu'
         PC_CARD=$out/card-mega512.cdr PC_OPEN=/SGM/MEGA512.SGM PC_NO_PSRAM=1 PC_END=3000 \
             run sgm-nopsram "$kit/src" "note \"virtualSGM: can't load MEGA512\"" 'back to the menu'
+    fi
+fi
+if wanted sgm-mega4m; then
+    # 4 MB, 256 banks picked at FF00-FFFF, from the PSRAM: a whole pass with
+    # every bank right. Then a file 16K over 4 MB, which the plugin refuses
+    if sgm_carts; then
+        python3 -I -c 'import sys; open(sys.argv[2], "wb").write(open(sys.argv[1], "rb").read() + bytes(0x4000))' \
+            "$out/mega4m.rom" "$out/toobig.rom"
+        card "$sgm_fat32:mega4m" "$out/standin.rom=/BIOS/COLECO.ROM" "$out/mega4m.rom=/SGM/MEGA4M.ROM" \
+            "$out/toobig.rom=/SGM/TOOBIG.ROM"
+        PC_CARD=$out/card-mega4m.cdr PC_OPEN=/SGM/MEGA4M.ROM PC_END=20000 \
+            run sgm-mega4m "$kit/src" 'note "MEGA4M [0-9]+L' 'psg.* B3' '!psg.* F0' 'back to the menu'
+        PC_CARD=$out/card-mega4m.cdr PC_OPEN=/SGM/TOOBIG.ROM PC_END=3000 \
+            run sgm-toobig "$kit/src" "note \"virtualSGM: can't load TOOBIG\"" 'back to the menu'
     fi
 fi
 if wanted sgm-list; then

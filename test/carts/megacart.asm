@@ -3,16 +3,18 @@
 ; checksum includes). The cart is NBANKS banks of 16K; this is the last,
 ; which a MegaCart keeps at 8000-BFFF.
 ;
-; It picks each bank in turn by reading FFC0 + its number, calls the code
-; at C100 in it (which returns the bank's number), and adds up every 4th
-; byte of C000-FFBF, then shows a line for the bank: its number, the number
-; its code returned and the sum, and OK if both are right. A tone for each
-; bank, a sprite moving, and the frames, passes and errors at the bottom.
+; It picks each bank in turn by reading SEL_BASE + its number (FFC0 up to
+; 64 banks; with more, the top NBANKS addresses: FF80 for 128, FF00 for
+; 256), calls the code at C100 in it (which returns the bank's number), and
+; adds up bytes of C000 to SUM_END (every 4th, or every 16th past 32
+; banks), then shows a line for the bank: its number, the number its code
+; returned and the sum, and OK if both are right. A tone for each bank, a
+; sprite moving, and the frames, passes and errors at the bottom.
 ; Six more sprites stand on one line, two more than the console shows, for
 ; the plugin's sprite turns.
-; Every pass over the banks it also checks that reading FFBF picks nothing.
-; Each bank's sum is in the table at BFC0, which the sums leave out (they
-; stop at FFBF), so this bank's own sum doesn't depend on it.
+; Every pass over the banks it also checks that reading SEL_BASE - 1 picks
+; nothing. Each bank's sum is in the table at the fixed bank's SUM_END,
+; which the sums leave out, so this bank's own sum doesn't depend on it.
 ;
 ; No NMI: the video chip's interrupt is left off, and the program waits for
 ; F itself before writing to the video chip.
@@ -21,6 +23,19 @@
 ; the sound chip: after each pass over the banks with no errors so far,
 ; tone 1 at attenuation 3 (B3); once something is wrong, the noise at full
 ; volume (F0) instead.
+
+    IF NBANKS > 64
+SEL_BASE    equ 10000h - NBANKS ; (NBANKS a power of 2)
+    ELSE
+SEL_BASE    equ 0FFC0h
+    ENDIF
+    IF NBANKS > 32
+SUM_END     equ 0FE00h          ; room for the table: a word a bank, 512 bytes for 256
+SUM_STEP    equ 16
+    ELSE
+SUM_END     equ 0FFC0h
+SUM_STEP    equ 4
+    ENDIF
 
 VDP_DATA    equ 0BEh
 VDP_CTRL    equ 0BFh
@@ -150,10 +165,10 @@ loop:
     call tick
     ld a, (bank)
     inc a
-    cp NBANKS
+    cp NBANKS & 0FFh        ; (256: A is back to 0)
     jr nz, .bank
-    ; reading FFBF must pick nothing: the last bank picked stays
-    ld a, (0FFBFh)
+    ; reading the address under the selects must pick nothing: the last bank picked stays
+    ld a, (SEL_BASE - 1)
     call 0C100h
     cp NBANKS - 1
     jr z, .same
@@ -173,18 +188,18 @@ loop:
     out (PSG), a
     jp loop
 
-; pick bank A, call its code, add up every 4th byte of C000-FFBF
+; pick bank A, call its code, add up every SUM_STEP'th byte of C000 to SUM_END
 test_bank:
     ld l, a
     ld h, 0
-    ld de, 0FFC0h
+    ld de, SEL_BASE
     add hl, de
     ld a, (hl)              ; the read picks the bank
     call 0C100h
     ld (got), a
     ld hl, 0C000h
     ld de, 0
-    ld bc, (4000h - 40h) / 4
+    ld bc, (SUM_END - 0C000h) / SUM_STEP
 .add:
     ld a, (hl)
     add a, e
@@ -192,10 +207,12 @@ test_bank:
     jr nc, .nc
     inc d
 .nc:
-    inc hl
-    inc hl
-    inc hl
-    inc hl
+    ld a, l
+    add a, SUM_STEP
+    ld l, a
+    jr nc, .nh
+    inc h
+.nh:
     dec bc
     ld a, b
     or c
@@ -205,9 +222,9 @@ test_bank:
     ld hl, got
     cp (hl)
     jr nz, .bad
-    add a, a
     ld l, a
     ld h, 0
+    add hl, hl              ; (a word a bank: 16 bits, for 128 banks and more)
     ld de, sums
     add hl, de
     ld e, (hl)
@@ -231,9 +248,15 @@ wait_f:                     ; until the video chip's F (the frame's end), then c
     jr nc, .w
     ret
 
-; the bank's line: row 2 + bank % 20, column 16 * (bank / 20): "NN NN SSSS OK"
+; the bank's line: row 2 + bank % 20, column 16 * (bank % 40 / 20): "NN NN SSSS OK"
 show_bank:
     ld a, (bank)
+.mod40:
+    cp 40
+    jr c, .lt40
+    sub 40
+    jr .mod40
+.lt40:
     ld c, 0
 .div:
     cp 20
@@ -273,9 +296,9 @@ show_bank:
     ld hl, got
     cp (hl)
     jr nz, .no
-    add a, a
     ld l, a
     ld h, 0
+    add hl, hl              ; (a word a bank: 16 bits, for 128 banks and more)
     ld de, sums
     add hl, de
     ld e, (hl)
@@ -410,7 +433,7 @@ crowd:                      ; y, x, pattern 0, colour: six boxes on line 177
 font:
     include "font.inc"      ; the SDK's font8, characters 32-95
 
-    ds 0BFC0h - $, 0FFh
+    ds 8000h + (SUM_END - 0C000h) - $, 0FFh
 sums:
-    include "sums.inc"      ; each bank's sum, a word each (32 banks at most)
+    include "sums.inc"      ; each bank's sum, a word each
     ds 0C000h - $, 0FFh

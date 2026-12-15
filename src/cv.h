@@ -12,7 +12,12 @@
 //                      mirrored to 7FFF
 //            8000-FFFF the cartridge: up to 32K as it is (0xFF past its end),
 //                      or a MegaCart: its last 16K at 8000, at C000 the bank
-//                      a read of FFC0-FFFF picks (bank 0 at power on)
+//                      a read of FFC0-FFFF picks (bank 0 at power on). A
+//                      MegaCart of more than 64 banks (1 MB, MAME's most)
+//                      picks with the top addresses, as many as its banks
+//                      rounded up to a power of 2: FF80-FFFF for 128 (2 MB),
+//                      FF00-FFFF for 256 (4 MB). MAME doesn't have those:
+//                      that is the 4 MB carts' own scheme
 //   ports    80-9F out: the controllers read the keypad   A0-BF the video chip
 //            C0-DF out: the controllers read the stick    E0-FF out: the SN76489,
 //            E0-FF in: controller 1 (A1 low) or 2         which holds the Z80 32
@@ -37,7 +42,7 @@
 
 #define CV_FRAME        59736           // Z80 cycles a frame: 262 lines of 228
 #define CV_FIRST_VBLANK 57252           // where F is first set: ((262 - 244 + 233) * 342 + 37) * 2 / 3 = 57,252.67, as MAME slices it
-#define CV_ROM_MAX      (1u << 20)      // a MegaCart's 64 banks of 16K, all FFC0-FFFF can pick
+#define CV_ROM_MAX      (1u << 22)      // 256 banks of 16K, all FF00-FFFF can pick
 #define CV_PSG_WAIT     28              // MAME stops the Z80 at the write and lets it go 32 cycles later; lib/z80
                                         // takes a wait after the access, before its 4 I/O cycles: 32 - 4
 
@@ -65,6 +70,7 @@ typedef struct {
     uint32_t rom_size;
     const uint8_t *fixed;               // a MegaCart's last bank, which sits at 8000 (in SRAM)
     uint32_t banks, bank;               // a MegaCart's banks (more than 2), and the one at C000
+    uint32_t sel;                       // the first address that picks a bank: FFC0, or FF80 or FF00 past 64 banks
     uint64_t next_vbl;                  // the cycle the next F comes at
     uint32_t frames;                    // F set so far
     uint32_t bank_switches;             // MegaCart banks picked

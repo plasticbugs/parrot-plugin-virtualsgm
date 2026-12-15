@@ -26,7 +26,7 @@ A USB pad plays as a ColecoVision controller. It needs a powered hub on the cart
 - The ColecoVision BIOS (8K) goes in `/BIOS/COLECO.ROM`. Firmware 1.9 and later copy it there from your console. With older firmware, put your own copy there. It can also go anywhere else on the card. If it isn't in `/BIOS/COLECO.ROM`, the cart asks you to pick it the first time and remembers where it is. Cart firmware older than 1.11 looks only in `/BIOS/COLECO.ROM`.
 - Put games in `/SGM` as `.rom`, `.col` or `.sgm` files. Start virtualSGM from Apps and pick one with the stick and a fire button.
 - A `.sgm` file also opens with A from the card's folders. Up to firmware 1.8 the menu plays `.rom` and `.col` files itself, without the module, so pick those from the list instead.
-- MegaCart games (over 32K, up to 1 MB) load into the cart's PSRAM.
+- MegaCart games (over 32K, up to 4 MB) load into the cart's PSRAM. A 1 MB game picks its banks by reading FFC0 to FFFF. A bigger one picks them from FF80 (2 MB) or FF00 (4 MB).
 
 ## More than 4 sprites on a line
 
@@ -79,7 +79,7 @@ The machine follows MAME closely enough that its Z80 registers, all its memory, 
 
 Nothing here needs a game or a BIOS of yours unless you give it one. Never put either in the repository.
 
-- `test/run.sh sgm-nobios sgm-mega sgm-mega512 sgm-list` runs the plugin on the kit's models of the console, the card and the PSRAM, with a test MegaCart and a stand-in BIOS made by `test/carts/mkmega.py` (it needs sjasmplus). With MAME and the ColecoVision BIOS (`MAME_ROMPATH`, the folder with `coleco.zip`), the lists are also played to the real kernel on MAME's console.
+- `test/run.sh sgm-nobios sgm-mega sgm-mega512 sgm-mega4m sgm-list` runs the plugin on the kit's models of the console, the card and the PSRAM, with a test MegaCart and a stand-in BIOS made by `test/carts/mkmega.py` (it needs sjasmplus). With MAME and the ColecoVision BIOS (`MAME_ROMPATH`, the folder with `coleco.zip`), the lists are also played to the real kernel on MAME's console.
 - `SGM_GAMES=folder test/run.sh sgm-games` runs your own games the same way, each for 30 seconds.
 - `test/run.sh sgm-wrong sgm-need` gives the plugin the BIOS as the menu does from firmware 1.11, from a folder of its own: 8K that isn't the BIOS, then the BIOS itself (`CV_BIOS`, or `coleco.zip` in `MAME_ROMPATH`) with the test MegaCart.
 - `test/cv/compare.sh NAME GAME [-sgm] -frames 3600 -script test/cv/start.txt` runs the machine on the computer against MAME's ColecoVision (with `-sgm`, its Super Game Module) frame by frame. `-wav` compares the sound too, and `-turns` counts what the sprite turns do.
@@ -108,5 +108,6 @@ What differs from MAME, and why:
 - Three of the module's games are 4 to 6 dB quieter than in MAME. In MAME an AY tone at full volume swings twice as far as an SN one, and on the cart the AY's notes play on the console's SN, whose loudest is the console's loudest. Super Pac-Man only plays the console's chip, so it matches. None of the four played more than 3 tones at once in these runs, so no notes were dropped.
 - The sound changes once a frame (`lib/ay2sn`), so a game that plays samples through the volume registers loses them. None of these seven does.
 - MAME's frame is 59,736.0056 Z80 cycles, from the way it rounds its screen's times. The cart's is 59,736, one cycle less every 180 frames or so. `test/cv/model.c` runs MAME's own times, so the compare is exact.
-- MAME runs a 1 MB or 2 MB file as a multicart menu. The plugin runs every file over 32K, up to 1 MB, as a MegaCart.
+- MAME runs a 1 MB or 2 MB file as a multicart menu. The plugin runs every file over 32K, up to 4 MB, as a MegaCart.
+- MAME's MegaCart stops at 64 banks (1 MB). With more, the plugin takes a read of the top 128 addresses (2 MB, FF80 up) or 256 (4 MB, FF00 up) as picking a bank, as 4 MB MegaCart games do. Against MAME with that added in Lua, the test MegaCarts of 2 MB and 4 MB were identical for 2,400 frames, and a 4 MB game with the module for 4,200.
 - The console shows each frame a frame late. With more than 4 sprites on a line the plugin can make them take turns (see above). The mirror's rule turned none of the seven games. Donkey Kong, Burgertime and Stray Cat flicker their own sprites by reordering their tables. shmup never leaves the same sprite out two frames running. Pitfall II, Shouganai and Super Pac-Man only crowd a line with sprites of colour 0. The test MegaCart's six still sprites on one line do take turns.

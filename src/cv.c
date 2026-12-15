@@ -70,12 +70,16 @@ static void map_cart(void) {
     }
 }
 
-// a read of a page with nothing behind it: a MegaCart's FF00-FFFF (FFC0 up picks the bank first)
+// a read of a page with nothing behind it: a MegaCart's FF00-FFFF (from
+// cv.sel up, the read picks the bank first). Up to 64 banks as megacart.cpp
+// does it; past that, the bank is the address's offset from cv.sel (the
+// banks, rounded up to a power of 2, from FF80 or FF00), mirrored if the
+// game has fewer
 static uint8_t rd_hook(uint16_t a) {
     if (a < 0xFF00 || cv.banks <= 2) return 0;
     const uint32_t off = (uint32_t)a - 0x8000;
-    if (off >= 0x7FC0) {
-        const uint32_t b = off & (cv.banks - 1);
+    if (a >= cv.sel) {
+        const uint32_t b = cv.banks <= 64 ? off & (cv.banks - 1) : (a - cv.sel) % cv.banks;
         if (b != cv.bank) {
             cv.bank = b;
             map_bank();
@@ -181,6 +185,12 @@ void cv_power(const uint8_t *bios, const uint8_t *rom, uint32_t size, uint8_t *r
     cv.rom_size = size;
     cv.banks = size >> 14;                      // megacart.cpp: more than 2 banks is a MegaCart
     if (size > 0x8000 && cv.banks > 2) {
+        cv.sel = 0xFFC0;
+        if (cv.banks > 64) {
+            uint32_t span = 128;
+            while (span < cv.banks) span <<= 1;
+            cv.sel = 0x10000 - span;
+        }
         cv.rom = rom;
         memcpy(rom32, rom + ((cv.banks - 1) << 14), 0x4000);
         cv.fixed = rom32;

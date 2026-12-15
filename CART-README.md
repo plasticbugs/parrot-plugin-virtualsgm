@@ -26,7 +26,7 @@ A USB pad plays as a ColecoVision controller. It needs a powered hub on the cart
 - The ColecoVision BIOS (8K) goes in `/BIOS/COLECO.ROM`. Firmware 1.9 and later copy it there from your console. With older firmware, put your own copy there. It can also go anywhere else on the card. If it isn't in `/BIOS/COLECO.ROM`, the cart asks you to pick it the first time and remembers where it is. Cart firmware older than 1.11 looks only in `/BIOS/COLECO.ROM`.
 - Put games in `/SGM` as `.rom`, `.col` or `.sgm` files. Start virtualSGM from Apps and pick one with the stick and a fire button.
 - A `.sgm` file also opens with A from the card's folders. Up to firmware 1.8 the menu plays `.rom` and `.col` files itself, without the module, so pick those from the list instead.
-- MegaCart games (over 32K, up to 1 MB) load into the cart's PSRAM.
+- MegaCart games (over 32K, up to 4 MB) load into the cart's PSRAM. A 1 MB game picks its banks by reading FFC0 to FFFF. A bigger one picks them from FF80 (2 MB) or FF00 (4 MB).
 
 ## More than 4 sprites on a line
 

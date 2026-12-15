@@ -33,7 +33,7 @@
 // 1.11), or under an older menu from /BIOS/COLECO.ROM. A game is the file the menu opened the
 // plugin with (.sgm, or .rom and .col from firmware 1.9), or, started from
 // Apps, the one picked from the list of /SGM's .rom, .col and .sgm files.
-// Up to 32K stays in SRAM; a MegaCart (more than 32K, up to 1 MB) goes in
+// Up to 32K stays in SRAM; a MegaCart (more than 32K, up to 4 MB) goes in
 // the PSRAM, with its fixed bank copied to SRAM.
 #include <stdarg.h>
 #include <stdio.h>
@@ -473,7 +473,7 @@ int main(void) {
             const uint32_t size = (uint32_t)game.size;
             const bool big = size > sizeof rom32;
             if (size == 0) err = "The file is empty.";
-            else if (size > CV_ROM_MAX) err = "It's bigger than 1 MB, a MegaCart's most.";
+            else if (size > CV_ROM_MAX) err = "It's bigger than 4 MB, a MegaCart's most.";
             else if (big && !psram_ok) err = "A MegaCart needs the PSRAM, which didn't start.";
             else if (fs_open(&fs, &game) != FS_OK || !read_file(rom32, size, big)) err = "The card didn't read it.";
             if (err) {
