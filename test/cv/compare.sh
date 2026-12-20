@@ -61,7 +61,7 @@ mkdir -p "$work"
 
 # the model, built when its sources are newer
 model=$work/model
-srcs="$kit/src/cv.c $kit/src/cv.h $kit/lib/tms9918/tms.c $kit/lib/tms9918/mirror.c $kit/lib/ay2sn/ay2sn.c
+srcs="$kit/src/cv.c $kit/src/cv.h $kit/src/pcm.c $kit/lib/tms9918/tms.c $kit/lib/tms9918/mirror.c $kit/lib/ay2sn/ay2sn.c
       $kit/lib/z80/z80.c $kit/test/host/tms9918.c $here/model.c"
 build=0
 [ -x "$model" ] || build=1
@@ -70,7 +70,7 @@ if [ $build = 1 ]; then
     # shellcheck disable=SC2086
     cc -std=c11 -O2 -g -Wall -Wextra -Wno-missing-field-initializers -DCV_TRACE \
         -I"$kit/src" -I"$kit/lib" -I"$kit/tools/mame-compare" -I"$kit/test/host" \
-        "$kit/src/cv.c" "$kit/lib/tms9918/tms.c" "$kit/lib/tms9918/mirror.c" "$kit/lib/ay2sn/ay2sn.c" \
+        "$kit/src/cv.c" "$kit/src/pcm.c" "$kit/lib/tms9918/tms.c" "$kit/lib/tms9918/mirror.c" "$kit/lib/ay2sn/ay2sn.c" \
         "$kit/test/host/tms9918.c" "$here/model.c" -o "$model"
 fi
 

@@ -2,9 +2,10 @@
 // Copyright (c) 2026 Parrot Cart contributors
 //
 // test/bench.c -- the plugin's work for one list, for tools/armcount: a
-// frame of the machine (src/cv.c), its sound (cv_sound) and the mirror's
-// list, as src/main.c's loop does them, with the sprite turns on as the
-// plugin has them at first. test/bench.sh builds it and makes its data:
+// frame of the machine (src/cv.c), its samples (src/pcm.c) and its list
+// (src/lists.c: the mirror's, or samples back to back), as src/main.c's
+// loop does them, with the sprite turns on as the plugin has them at
+// first. test/bench.sh builds it and makes its data:
 //
 //   bench_data   "SGMB", the cart's size, the script's size (u32 each,
 //                little-endian), the BIOS (8K), the cart when it's 32K or
@@ -21,14 +22,14 @@
 #include "benchclock.h"
 #include "cv.h"
 #include "cvpsram.h"
-#include "tms9918/mirror.h"
+#include "lists.h"
+#include "pcm.h"
 
 #define PSRAM ((const uint8_t *)CVPSRAM_CACHED)
 
 uint8_t bench_data[12 + 0x2000 + 0x8000 + 0x4000];
 
 static uint8_t rom32[0x8000];
-static mirror_t mirror;
 static uint8_t list[MIRROR_LIST_MAX];
 static uint32_t frame;
 
@@ -82,10 +83,8 @@ static void bench_list(void) {
         if (evs[i].frame + 1 == frame) held[evs[i].port] = evs[i].v;
     pads();
     cv_frame();
-    uint8_t psg[AY2SN_OUT_MAX];
-    const int n = cv_sound(psg);
-
-    mirror_frame(&mirror, &cv.vdp, psg, n, list);
+    pcm_frame(cv_now());
+    lists_make(list, true, true);       // the sprite turns on, as the plugin has them at first
 }
 
 #ifdef BENCH_HOST
@@ -99,7 +98,7 @@ void bench_mark(void) {
     }
     if (++lists >= limit) {
         printf("%u lists in %u ms on this computer; %u bank switches, %u lists turned\n", (unsigned)lists,
-               (unsigned)((bench_us() - t0) / 1000), (unsigned)cv.bank_switches, (unsigned)mirror.turned);
+               (unsigned)((bench_us() - t0) / 1000), (unsigned)cv.bank_switches, (unsigned)lists_mirror()->turned);
         exit(0);
     }
 }
@@ -123,9 +122,7 @@ int main(void) {
 #endif
     script((const char *)bench_data + 12 + 0x2000 + (big ? 0 : size), slen);
     cv_power(bios, big ? PSRAM : rom32, size, rom32);
-    mirror_reset(&mirror);
-    mirror.start_t = 660;
-    mirror.sprite_turns = true;         // as the plugin has them at first
+    lists_init();
     for (;;) {
         bench_list();
         bench_mark();

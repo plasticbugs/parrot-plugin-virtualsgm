@@ -5,6 +5,7 @@
 // wired to the kit's lib/z80 (MAME 0.288's Z80, included here as its README
 // says), lib/tms9918's chip and lib/ay2sn's SN76489.
 #include "cv.h"
+#include "pcm.h"
 
 #include <string.h>
 
@@ -134,7 +135,10 @@ static void out_hook(uint16_t port, uint8_t v) {
         }
         return;
     case 0xC0: cv.joy_mode = true; return;
-    case 0xE0: ay2sn_sn_write(&cv.sn, v); return;
+    case 0xE0:
+        ay2sn_sn_write(&cv.sn, v);
+        pcm_sn(cv_now(), &cv.sn);           // volumes written fast are samples (pcm.h)
+        return;
     default: break;
     }
     switch (p) {                                // the module (sgm.cpp)
@@ -146,6 +150,7 @@ static void out_hook(uint16_t port, uint8_t v) {
         if (cv.ay_on) {
             cv.ay[cv.ay_latch] = v;
             if (cv.ay_latch == 13) cv.ay_env_restarts++;
+            if (cv.ay_latch >= 7 && cv.ay_latch <= 10) pcm_ay(cv_now(), cv.ay);
             cv.used |= CV_USED_AY;
         }
         break;
@@ -207,6 +212,7 @@ void cv_power(const uint8_t *bios, const uint8_t *rom, uint32_t size, uint8_t *r
     z80_start(0);
     z80_reset(0);
     cv.next_vbl = CV_FIRST_VBLANK;
+    pcm_reset();
 }
 
 void cv_pad(int n, uint8_t joy, uint8_t fire, uint8_t key) {

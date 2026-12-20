@@ -17,11 +17,14 @@ set(BUILD_EPOCH 1796083200)
 set(CMAKE_C_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 set(CMAKE_CXX_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 
-add_executable(virtualsgm src/main.c src/cv.c src/screen.c
+add_executable(virtualsgm src/main.c src/cv.c src/screen.c src/lists.c src/pcm.c
                ${PARROTCART_DIR}/lib/tms9918/tms.c ${PARROTCART_DIR}/lib/tms9918/mirror.c
-               ${PARROTCART_DIR}/lib/ay2sn/ay2sn.c)
-parrotcart_frames(virtualsgm CONTROLLER2)   # a whole picture every TV frame: the frame kernel,
-                                  # reading the console's controller 2 too (cvf_input2)
+               ${PARROTCART_DIR}/lib/ay2sn/ay2sn.c
+               ${PARROTCART_DIR}/lib/arcade/arclist.c ${PARROTCART_DIR}/lib/arcade/arcdac.c)
+parrotcart_frames(virtualsgm CONTROLLER2 BACK_TO_BACK)  # a whole picture every TV frame: the frame
+                                  # kernel, reading the console's controller 2 too (cvf_input2); the
+                                  # lists run back to back while a game plays samples through the
+                                  # volumes (src/lists.c)
 target_include_directories(virtualsgm PRIVATE src ${PARROTCART_DIR}/lib)
 cvfont_use(virtualsgm)     # the game list's 6x8 font (screen.c)
 

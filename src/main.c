@@ -10,7 +10,10 @@
 // RAM and registers to the console's, a frame kernel list a TV frame, and
 // the console draws them (references/porting.md, "Machines with the
 // console's chips"). The game's SN76489 and the module's AY go out on the
-// console's SN76489 through lib/ay2sn.
+// console's SN76489 through lib/ay2sn. A game that plays samples through
+// the chips' volumes (thousands of writes a second, as the 4 MB Bad Apple
+// video does) gets them as samples instead, the lists back to back while
+// they play (src/pcm.c, src/lists.c, as the ADAM plugin's).
 //
 //   core 1  the SDK's: it serves the frame kernel, which runs one list a
 //           TV frame and reports both controllers (CONTROLLER2)
@@ -52,8 +55,9 @@
 #include "handoff.h"
 
 #include "cv.h"
+#include "lists.h"
+#include "pcm.h"
 #include "screen.h"
-#include "tms9918/mirror.h"
 
 #define HOME      "/SGM"
 #define BIOS_PATH CVPLUGIN_NEED0         // "/BIOS/COLECO.ROM", CMakeLists.txt's NEEDS
@@ -61,7 +65,6 @@
 
 static uint8_t bios[BIOS_SIZE];
 static uint8_t rom32[0x8000];           // a cartridge up to 32K, or a MegaCart's fixed bank
-static mirror_t mirror;
 static uint8_t list[MIRROR_LIST_MAX];
 static size_t list_len;
 static fs_t fs;                         // (static: the file system's structures are big)
@@ -126,8 +129,6 @@ static void settings_start(void) {      // found, or made with the folder; its c
     }
 }
 
-
-static const uint8_t SILENCE[4] = {0x9F, 0xBF, 0xDF, 0xFF};
 
 // ---- the note --------------------------------------------------------------------------
 static char game_name[16];              // the game's name for the note: the file's, without its extension
@@ -417,8 +418,7 @@ int main(void) {
     cvd_start();
     note("virtualSGM");
     tms_reset(&cv.vdp);
-    mirror_reset(&mirror);
-    mirror.start_t = 660;                   // the kernel reads controller 2 first (CONTROLLER2)
+    lists_init();
     scr_start(&cv.vdp);
     draw_message("Reading the card...", "");
     scr_show(&cv.vdp);
@@ -508,10 +508,8 @@ int main(void) {
             cv_pad(0, joy[0], fire[0], (fire[0] & 3) ? key[0] : 0x0F);
             cv_pad(1, joy[1], fire[1], (fire[1] & 3) ? key[1] : 0x0F);
             cv_frame();
-            uint8_t psg[AY2SN_OUT_MAX];
-            const int n = cv_sound(psg);
-            mirror.sprite_turns = sprite_turns;
-            list_len = mirror_frame(&mirror, &cv.vdp, psg, n, list);
+            pcm_frame(cv_now());
+            list_len = lists_make(list, true, sprite_turns);
             const uint32_t us = time_us_32() - t0;
             if (us > slow_window) slow_window = us;
             if (++run_frames % 60 == 0) {   // the note once a second: the slowest frame of the second
@@ -535,8 +533,7 @@ int main(void) {
                 draw_list();
                 scr_show(&cv.vdp);
             }
-            mirror.sprite_turns = false;
-            list_len = mirror_frame(&mirror, &cv.vdp, SILENCE, sizeof SILENCE, list);
+            list_len = lists_make(list, false, false);
         }
         pending = !cvf_publish(list, list_len);
     }

@@ -34,7 +34,7 @@ inline = c if len(c) <= 0x8000 else b""
 open(out, "wb").write(b"SGMB" + struct.pack("<II", len(c), len(s)) + open(bios, "rb").read() + inline + s)
 PY
 size=$(wc -c < "$cart" | tr -d ' ')
-srcs="$kit/lib/tms9918/tms.c $kit/lib/tms9918/mirror.c $kit/lib/ay2sn/ay2sn.c"
+srcs="$kit/src/lists.c $kit/src/pcm.c $kit/lib/tms9918/tms.c $kit/lib/tms9918/mirror.c $kit/lib/ay2sn/ay2sn.c $kit/lib/arcade/arclist.c $kit/lib/arcade/arcdac.c"
 if [ -n "${BENCH_HOST:-}" ]; then
     # shellcheck disable=SC2086
     "$kit/tools/armcount/host.sh" "$out/bench" "$here/bench.c" --hot "$kit/src/cv.c" $srcs -- -I"$kit/src" -DZ80_NO_TRACE
