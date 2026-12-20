@@ -127,6 +127,16 @@ must not run one. Hooks can't see how far into the slice the Z80 is. A
 board that needs that (a timer read mid-slice, another CPU that must see
 a write at the right cycle) wants `lib/z80`, or short slices.
 
+Short slices can be exact for writes. Run the Z80 from one event to the
+next (a VBLANK, a timer's end), and have the hook for a write whose time
+matters keep the write and call `z80lite_abort()`. `z80lite_run()`
+returns after that instruction. The write's time is the slice's start
+plus the cycles it returned, less the cycles the instruction had left
+after the write (an OUT writes in its last 4, an `LD (nn),A` in its
+last 3). Make the write then. Spy Hunter's two Z80s work this way, with
+the CTC's writes and the sound board's commands each at the right cycle.
+A read still can't be timed inside the slice.
+
 ### Interrupts
 
 The `ack` hook is the acknowledge: it returns the byte on the data bus
@@ -157,6 +167,19 @@ between slices is fine. A hook whose value changes with time inside a
 slice (a timer, a busy flag that clears after so many cycles) is not,
 and nor is memory another CPU writes while this one runs. Leave it off
 there. It costs nothing measurable on busy code.
+
+The skip lets the rest of the slice pass and adds a quarter of the
+cycles to R, so after it the loop's place in its turn and R are close,
+not exact. A board that has to match MAME cycle for cycle can skip a
+known wait loop by hand, in whole turns. Take the loop's cycles and
+opcodes a turn from its code, add as many whole turns as fit before the
+next event to the time, and their opcodes to R, and let the last turn
+run in `z80lite_run()`. Before skipping, check for an interrupt that's
+already pending (`z->irq` with interrupts on, or the board's line):
+the loop ends at the next instruction then, and a skip would take the
+interrupt late. Spy Hunter's first skip missed that case. Its main Z80's
+loop at 3CF9 is 43 cycles and 4 opcodes a turn, and the sound Z80's at
+010B is 29 cycles and 3 opcodes.
 
 ## The test
 

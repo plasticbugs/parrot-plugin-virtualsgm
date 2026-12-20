@@ -446,7 +446,9 @@ is (to one of MAME's samples), and prints each one's peak and RMS in
 dBFS, the correlation, the gain (MAME over the cart) and the
 difference's level under MAME's, leaving out MAME's clipped samples, and
 the worst second. `--min-corr` makes it exit 1 under a correlation, for
-a test.
+a test. It looks for the lag in 10 seconds from where MAME's sound
+starts, so a game that's quiet for its first seconds still lines up
+(`--window FROM SECONDS` picks the part by hand).
 
 A run that is silent all through, under `--silence` (-80 dBFS RMS after
 the high-pass), has nothing to line up. Two silent runs are a match: it

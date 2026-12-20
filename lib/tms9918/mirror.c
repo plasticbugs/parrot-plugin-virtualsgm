@@ -63,6 +63,26 @@ void mirror_reset(mirror_t *m) {
     m->start_t = MIRROR_START_T;
 }
 
+// the registers the console should have for the machine's r: R1 with
+// 16K and the frame interrupt on (the kernel needs its NMI), R0 with its
+// external video off, and only the bits each register has
+static void wanted(const uint8_t *r, uint8_t want[8]) {
+    want[0] = (uint8_t)(r[0] & 0x02);
+    want[1] = (uint8_t)((r[1] & 0x5B) | 0xA0);
+    want[2] = (uint8_t)(r[2] & 0x0F);
+    want[3] = r[3];
+    want[4] = (uint8_t)(r[4] & 0x07);
+    want[5] = (uint8_t)(r[5] & 0x7F);
+    want[6] = (uint8_t)(r[6] & 0x07);
+    want[7] = r[7];
+}
+
+bool mirror_regs_differ(const mirror_t *m, const tms_t *t) {
+    uint8_t want[8];
+    wanted(t->reg, want);
+    return memcmp(want, m->reg, sizeof want) != 0;
+}
+
 static void l_end_vblank(list_t *l) {
     if (!l->vblank) return;
     l->b[l->n++] = 0;
@@ -301,7 +321,7 @@ static void turns(mirror_t *m, const tms_t *t, view_t *v) {
     int n = 0;
     if (shown)
         while (n < 32 && sat[4 * n] != 0xD0) n++;
-    int first;
+    int first = 0;  // kept_out() sets it; 0 keeps -Wmaybe-uninitialized quiet
     const bool kept = kept_out(m, sat, n, h, &first);
     if (!shown) {
         m->turn_step = 0;
@@ -359,8 +379,8 @@ size_t mirror_frame(mirror_t *m, tms_t *t, const uint8_t *psg, int npsg, uint8_t
 
     // the registers the console should have
     const uint8_t *r = t->reg;
-    uint8_t want[8] = {(uint8_t)(r[0] & 0x02), (uint8_t)((r[1] & 0x5B) | 0xA0), (uint8_t)(r[2] & 0x0F), r[3],
-                       (uint8_t)(r[4] & 0x07), (uint8_t)(r[5] & 0x7F), (uint8_t)(r[6] & 0x07), r[7]};
+    uint8_t want[8];
+    wanted(r, want);
     const bool on = r[1] & 0x40;
     if (!on || t->blanked) m->was_off = true;
     t->blanked = false;

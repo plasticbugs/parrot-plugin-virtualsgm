@@ -31,6 +31,7 @@ to the plugin's sources, or include it where its README says.
 | `arcade/` | an arcade plugin's lists with samples, DAC, picture, loop, coin, and ROMs from the card, and the picture put right after a byte the console misread | MIT |
 | `tms9918/` | for a machine with the console's video chip (ColecoVision, MSX1, SG-1000): that machine's TMS9918A with its status byte, and its video RAM and registers copied to the console's a list at a time, healed after a misread | MIT |
 | `ay2sn/` | a machine's AY-3-8910, SCC or SN76489 played on the console's SN76489, worked out once a frame | MIT |
+| `dips/` | an arcade board's DIP switches on a settings page (keypad 3), by MAME's names, kept on the card as `<set>.dip` (`USES dips`); `tools/mkdips.py` makes the table from MAME; `dips_frame()` runs the page in the plugin's loop | MIT |
 
 The MAME cores came from the cart's arcade plugins (Time Pilot, Star
 Trek, Donkey Kong Jr., Robotron). Each was checked by building its
@@ -90,7 +91,65 @@ board wires them, what changed on the way, and how they were checked.
 `references/porting.md`, "Machines with the console's chips", is where
 to start.
 
+`dips/` came from the Dig Dug plugin's settings page. Its README says
+what a plugin adds around it (stopping the board, the picture back, a
+restart) and how Dig Dug's was checked against MAME.
+
 A plugin that uses one keeps its license with it: the folder's `LICENSE`
 and a credit in the plugin's README.
 
 `lib/test.sh` runs every folder's smoke test; the kit's CI runs it too.
+
+## Not in the kit yet
+
+Plugins have needed each of these and written it themselves. Where the
+docs say how to do it today, the item says where.
+
+- A 65C02. `m6502/` is the NMOS 6502 only, so the Apple IIe vendored
+  MII's 65C02. The IIc and the Lynx would want it too.
+- The TMS9900, and an assembler for it. `tms9918/`'s `tms_lines_by()`
+  counts the Z80's 228-cycle lines, so a TMS9900 machine needs a beam
+  count for its 191-cycle lines.
+- A disk controller (the FD1771 and its family) and LZW or `.ctg`
+  unpacking.
+- Writing a disk image back to the card as it changes: the sectors'
+  places, the changed ones, a few a list, the rest at the way out.
+  `references/sdk-api.md`, "The SD card", says how.
+- More than one open file per mount (`references/sdk-api.md`, "The SD
+  card").
+- A list kept going while the plugin does a long job, such as loading a
+  disk (`references/porting.md`, "Timing").
+- A stack bigger than 4 KB (`references/sdk-api.md`, "PSRAM and the
+  heap").
+- Characters past 126 in the 6x8 font, such as the Apple's MouseText.
+- A builder for lists of samples on `tms9918/`'s mirror, so a plugin
+  needn't reach into the mirror's fields.
+- A speech or sample DAC with a gain setting in `lib/`. The SCUMM plugin
+  has one.
+- A menu over a frame plugin's picture, beyond `dips/`'s settings page.
+- A 256-colour 320x200 picture on the console's video chip.
+- A picture drawn in parts to a cycle budget in `arcade/`.
+- One place for a plugin's build options. `test/run.sh`, `sim/test.sh`
+  and the CI workflow each take them by hand.
+- A choice of files for one `NEEDS` (`docs/plugin-rules.md`, "Files it
+  needs").
+- armcount for C++ and for code run from flash (`XIP`), and a file
+  loaded into the PSRAM for `tools/armcount/host.sh`.
+- A test on the M33 that sees the plugin's card writes and its exit
+  function. `lua/test/onarm.py` runs only the Lua plugin.
+- A way to leave the pad table out of a build by itself, a progress call
+  for `swzip_read()`, an icon edit that remakes the `.CVP` (`docs/icons.md`
+  has the line for now), and `_Static_assert` in `cvlaunch.h` that
+  GCC's C++ takes. These are the SDK's.
+- Controller 2 for a plugin on the screen kernel, Lua's among them. Only
+  the frame kernel reads it (`CONTROLLER2`). The screen kernel reports
+  controller 1 in `$8F80` to `$8FFF`, so controller 2 needs a wider
+  report window, the mailbox moved from `$8F00`, and then `cvk`,
+  `cvinput.h` and Lua's `btn()` and `keypad()`. That's kernel work.
+- The Z80's time for a list, in the simulator and in
+  `lua/test/onarm.py`. Both run a list each TV frame, so `fps()` reads 60
+  even when the console would take longer. In a Lua twin stick game the
+  console took about 24 ms for each list, by a copy of
+  `tools/mame/replay.lua` that notes MAME's time at each ACK. The
+  kernel's loop counts (195 T a command, 30 T a byte copied, 33 T a byte
+  filled) came out about 14% under what MAME took.

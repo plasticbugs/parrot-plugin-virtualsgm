@@ -186,6 +186,10 @@ waiting = !cvf_publish(list, n);
   `MIRROR_HOLD_FRAMES` (20) lists.
 - On the console, R1 always has 16K and the frame interrupt on (the
   kernel needs its NMI), and R0's external video bit is off.
+- Lists with samples back to back (`lib/arcade`'s `arc_pcm_list()`)
+  have no vblank part, so no registers. A plugin that makes them makes
+  `mirror_frame()`'s in their place while `mirror_regs_differ(&mirror,
+  &vdp)` says the console's registers aren't the machine's yet.
 - A list starts 480 cycles into the frame (`m.start_t`). With
   `parrotcart_frames(mygame CONTROLLER2)` the kernel reads controller 2
   first, so set `mirror.start_t = 660` after `mirror_reset()`.

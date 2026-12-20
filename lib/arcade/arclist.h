@@ -100,7 +100,9 @@ typedef void (*arc_fill_fn)(void *ctx, arc_list_t *l, uint32_t until);
 // A whole back-to-back list into buf: the samples evenly spaced, the time
 // between them filled by fill (the last sample's bytes repeated, up to two,
 // so the runs come out to the cycle). Returns its length. arcscreen.h's
-// arc_screen_pcm_list is this with the picture's runs as the fill.
+// arc_screen_pcm_list is this with the picture's runs as the fill. It has
+// no blank part, so no VDP registers: with lib/tms9918's mirror, make
+// mirror_frame()'s lists in its place while mirror_regs_differ() says yes.
 size_t arc_pcm_list(uint8_t *buf, const arc_pcm_t *p, arc_fill_fn fill, void *ctx);
 // When sample k (0 to ARC_PCM_N - 1) of a back-to-back list starts, in its
 // count: evenly spaced but for the gap around the kernel, between lists

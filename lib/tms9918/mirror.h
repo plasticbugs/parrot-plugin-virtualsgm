@@ -110,3 +110,13 @@ void mirror_reset(mirror_t *m);
 // and offer the same list again until it is taken: the copy in m already
 // counts it as run.
 size_t mirror_frame(mirror_t *m, tms_t *t, const uint8_t *psg, int npsg, uint8_t list[MIRROR_LIST_MAX]);
+// Whether the console's registers (m->reg) aren't yet the ones t's program
+// has set, as mirror_frame() counts them (R1 with 16K and the frame
+// interrupt on), before a table's wait or the screen's hold. A list with
+// samples back to back (lib/arcade's arc_pcm_list()) has no vertical blank
+// part, so no registers: while this says yes, make mirror_frame()'s lists
+// in place of the samples, or the console's registers wait for as long as
+// the samples go on (a program that plays samples all the time, as a
+// video does, never gets its screen on). It says yes through the screen's
+// hold too, and those lists catch up the fastest.
+bool mirror_regs_differ(const mirror_t *m, const tms_t *t);

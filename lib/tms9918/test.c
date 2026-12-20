@@ -14,7 +14,8 @@
 //             the mirror's copy must be the console's every frame, the
 //             console the machine's whenever the backlog is 0, and both
 //             the same once the traffic stops; the screen held off while a
-//             picture arrives, and a moved table waited for
+//             picture arrives, and a moved table waited for; and
+//             mirror_regs_differ() saying so whenever the registers differ
 //   heal      the same with bytes the console reads wrong (data bytes and
 //             register values): with no new traffic every one is put right
 //             within 32 lists of the backlog going, the registers within 8
@@ -517,6 +518,10 @@ static bool one_frame(stats_t *st, bool with_traffic) {
     }
     if ((int)m.backlog > st->max_backlog) st->max_backlog = (int)m.backlog;
     if ((t.reg[1] & 0x40) && !(con_reg[1] & 0x40)) st->held++;
+    uint8_t w[8];
+    want_regs(&t, w);
+    CHECK(mirror_regs_differ(&m, &t) == (memcmp(w, m.reg, 8) != 0), "frame %d: mirror_regs_differ() isn't what the registers are",
+          frame_no);
     frame_no++;
     return true;
 }
@@ -579,8 +584,10 @@ static void test_hold(void) {
         one_frame(&st, false);
         if (!(con_reg[1] & 0x40)) {
             off++;
+            CHECK(mirror_regs_differ(&m, &t), "the screen held off, and mirror_regs_differ() says the registers are there");
         } else if (off) {
             CHECK(m.backlog <= 1400, "the screen came on with %u bytes to go", m.backlog);
+            CHECK(!mirror_regs_differ(&m, &t), "the screen on, and mirror_regs_differ() says the registers aren't there");
             break;
         }
     }
