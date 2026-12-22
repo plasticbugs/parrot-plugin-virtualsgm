@@ -37,7 +37,7 @@ They're on at first. Some games hide sprites this way on purpose. If a game look
 ## How it differs from a real module
 
 - The module's sound chip and the console's both play on the console's sound chip, which has 3 tones and a noise. When a game plays more than that at once, the quietest notes drop out.
-- Sound changes once a frame, so sampled speech and drums don't come through.
+- Sound changes once a frame. A game that plays samples by changing the volumes thousands of times a second, such as the 4 MB Bad Apple video, gets them played as samples instead.
 - The picture and sound are a frame later than on a real console.
 
 ## After a game
@@ -73,6 +73,8 @@ That makes `build/SGM.CVP`. Copy it to `/PLUGINS` on the card. The kit's docs ar
 
 `src/cv.c` is the machine: MAME 0.288's ColecoVision with the Super Game Module and the MegaCart, on the kit's Z80 (`lib/z80`). The console's video chip is the machine's, so nothing is drawn on the cart. The kit's `lib/tms9918` mirror copies the machine's video RAM and registers to the console, a frame kernel list each TV frame, and `lib/ay2sn` puts the machine's two sound chips on the console's one. `src/main.c` reads the BIOS and the game from the card, lists `/SGM`, and runs a frame of the machine for each frame the console starts.
 
+When a game writes the sound chips' volumes thousands of times a second, as the 4 MB Bad Apple video does, `src/pcm.c` makes them into samples, as the ADAM plugin does. `src/lists.c` then plays them on the console's sound chip in lists that run back to back, with the picture's changes between them.
+
 The machine follows MAME closely enough that its Z80 registers, all its memory, the video chip's RAM, registers and status, the sound chips' registers and the pictures match MAME's frame for frame. That includes the video chip's status bits, which MAME works out a line at a time as it draws. `lib/tms9918` does the same when told where the beam is, and `src/cv.c` tells it from the Z80's cycle.
 
 ## Testing
@@ -106,8 +108,8 @@ Seven games ran for 60 seconds each (3,600 frames) with `test/cv/start.txt`'s in
 What differs from MAME, and why:
 
 - Three of the module's games are 4 to 6 dB quieter than in MAME. In MAME an AY tone at full volume swings twice as far as an SN one, and on the cart the AY's notes play on the console's SN, whose loudest is the console's loudest. Super Pac-Man only plays the console's chip, so it matches. None of the four played more than 3 tones at once in these runs, so no notes were dropped.
-- The sound changes once a frame (`lib/ay2sn`), so a game that plays samples through the volume registers loses them. None of these seven does.
-- MAME's frame is 59,736.0056 Z80 cycles, from the way it rounds its screen's times. The cart's is 59,736, one cycle less every 180 frames or so. `test/cv/model.c` runs MAME's own times, so the compare is exact.
+- The sound changes once a frame (`lib/ay2sn`). A game that plays samples through the volume registers gets them made into samples by `src/pcm.c` instead. None of these seven does.
+- MAME's frame is 59,736.0056 Z80 cycles, from the way it rounds its screen's times. The cart's is 59,736, one cycle less every 180 frames or so. `test/cv/model.c` runs MAME's times, so the compare is exact.
 - MAME runs a 1 MB or 2 MB file as a multicart menu. The plugin runs every file over 32K, up to 4 MB, as a MegaCart.
 - MAME's MegaCart stops at 64 banks (1 MB). With more, the plugin takes a read of the top 128 addresses (2 MB, FF80 up) or 256 (4 MB, FF00 up) as picking a bank, as 4 MB MegaCart games do. Against MAME with that added in Lua, the test MegaCarts of 2 MB and 4 MB were identical for 2,400 frames, and a 4 MB game with the module for 4,200.
 - The console shows each frame a frame late. With more than 4 sprites on a line the plugin can make them take turns (see above). The mirror's rule turned none of the seven games. Donkey Kong, Burgertime and Stray Cat flicker their own sprites by reordering their tables. shmup never leaves the same sprite out two frames running. Pitfall II, Shouganai and Super Pac-Man only crowd a line with sprites of colour 0. The test MegaCart's six still sprites on one line do take turns.

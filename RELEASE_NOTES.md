@@ -1,7 +1,7 @@
 Changes since 0.1.7:
 
-- Games that play sound as samples through the sound chips' volumes now have their sound. One is the 4 MB Bad Apple video, which was silent before. The samples play the way the ADAM plugin plays them.
-- A game that plays samples all the time gets its screen turned on at the start, and after each change of screen mode.
+- Games that play samples by changing the sound chips' volumes very fast now have their sound. One is the 4 MB Bad Apple video, which was silent before.
+- In a game that plays samples all the time, the screen still comes on at the start and after each change of screen mode.
 - While samples play, the cart also sends a little of the picture again in every frame. A byte the console read wrong is put right within a few seconds.
 - Other games look and sound the same as in 0.1.7.
 
